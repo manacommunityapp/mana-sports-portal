@@ -11,6 +11,7 @@ import TrainersPage from './TrainersPage';
 import AttendancePage from './AttendancePage';
 import TrainerReviewPage from './TrainerReviewPage';
 import PlayerProfilePage from './PlayerProfilePage';
+import KarateExamsPage from './KarateExamsPage';
 import './index.css';
 
 const portalName = 'Mana Sports Portal';
@@ -26,6 +27,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'players', label: 'My player profile', href: '/player-profile' },
   { id: 'sessions', label: 'Sessions', href: '/sessions' },
   { id: 'attendance', label: 'Karate attendance', href: '/attendance' },
+  { id: 'karate-exams', label: 'Karate grading exams', href: '/karate-exams' },
   { id: 'trainer-review', label: 'Trainer applications', href: '/trainer-applications' },
   { id: 'tournaments', label: 'Tournaments', href: '/tournaments' },
 ] }];
@@ -37,9 +39,11 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const sessions = window.location.pathname === '/sessions';
   const trainers = window.location.pathname === '/coaches';
   const attendance = window.location.pathname === '/attendance';
+  const karateExams = window.location.pathname === '/karate-exams';
   const trainerReview = window.location.pathname === '/trainer-applications';
   const playerProfile = window.location.pathname === '/player-profile';
   const canReview = user.permissions?.includes('Create/Edit Sports Main') === true;
+  const canManageKarate = Boolean(user.communityId) && canReview && (user.permissions?.some((permission) => ['View Sports Main', 'View Sports Menu'].includes(permission)) ?? false);
   const coaching = window.location.pathname === '/academy' ? 'batches' : window.location.pathname === '/coach-directory' ? 'coaches' : null;
   return (
     <PortalAccessProvider
@@ -52,11 +56,11 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       <AppShell
         brand={<span className="font-bold text-emerald-700">Mana</span>}
         portalName={portalName}
-        activeItemId={tournaments ? 'tournaments' : sessions ? 'sessions' : attendance ? 'attendance' : trainerReview ? 'trainer-review' : playerProfile ? 'players' : trainers ? 'coaches' : coaching === 'batches' ? 'academy' : coaching === 'coaches' ? 'coach-directory' : 'overview'}
-        navGroups={navGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.id !== 'trainer-review' || canReview) }))}
+        activeItemId={tournaments ? 'tournaments' : sessions ? 'sessions' : attendance ? 'attendance' : karateExams ? 'karate-exams' : trainerReview ? 'trainer-review' : playerProfile ? 'players' : trainers ? 'coaches' : coaching === 'batches' ? 'academy' : coaching === 'coaches' ? 'coach-directory' : 'overview'}
+        navGroups={navGroups.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== 'trainer-review' || canReview) && (!['attendance', 'karate-exams'].includes(item.id) || canManageKarate)) }))}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {tournaments ? <TournamentsPage /> : sessions ? <SessionsPage /> : attendance ? <AttendancePage /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
+        {tournaments ? <TournamentsPage /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
         <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Account" value={user.fullName || user.email || user.userId} />
