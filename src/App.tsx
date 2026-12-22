@@ -66,11 +66,12 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
           <StatCard label="Account" value={user.fullName || user.email || user.userId} />
           <StatCard label="Workspace" value={workspaceLabel} />
           <StatCard label="Authentication" value="Verified session" />
-          <StatCard label="Feature APIs" value="Pending extraction" />
+          <StatCard label="Community" value={user.communityName || (user.communityId ? `Community #${user.communityId}` : 'Not selected')} />
         </div>
         <Card className="mt-6"><CardContent className="space-y-2 p-6">
-          <h2 className="font-semibold">Portal foundation</h2>
-          <p className="text-sm text-slate-600">Feature routes remain disabled until their source APIs, permissions, and tenant or organisation boundaries are mapped.</p>
+          <h2 className="font-semibold">Sports workspace</h2>
+          <p className="text-sm text-slate-600">Browse academy batches, coaches, sessions and tournaments, or manage your player profile. Attendance, grading exams and trainer reviews appear when your account has the required community permissions.</p>
+          <nav aria-label="Sports shortcuts" className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">{navGroups.flatMap((group) => group.items).filter((item) => item.id !== 'overview' && (item.id !== 'trainer-review' || canReview) && (!['attendance', 'karate-exams'].includes(item.id) || canManageKarate)).map((item) => <a key={item.id} href={item.href} className="rounded-lg border border-slate-200 p-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50">{item.label}</a>)}</nav>
         </CardContent></Card>
         </>}
       </AppShell>
