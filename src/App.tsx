@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { createAuthApi, createHealthIntelligenceApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import type { SharedPatientRecords } from '@manacommunityapp/types';
 import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import TournamentsPage from './TournamentsPage';
@@ -22,6 +23,7 @@ const portalName = 'Mana Sports Portal';
 const portalId = 'sports' as const;
 const workspaceLabel = 'sports workspace';
 const auth = createAuthApi(api);
+const hi = createHealthIntelligenceApi(api);
 const accessRule = getPortalAccessRule(portalId);
 const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
@@ -57,6 +59,12 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const canReview = user.permissions?.includes('Create/Edit Sports Main') === true;
   const canManageKarate = Boolean(user.communityId) && canReview && (user.permissions?.some((permission) => ['View Sports Main', 'View Sports Menu'].includes(permission)) ?? false);
   const coaching = window.location.pathname === '/academy' ? 'batches' : window.location.pathname === '/coach-directory' ? 'coaches' : null;
+  const [sharedWellness, setSharedWellness] = useState<SharedPatientRecords[]>([]);
+  useEffect(() => {
+    hi.listSharedWithMe()
+      .then((rows) => setSharedWellness(rows.filter((r) => r.grantedScopes.includes('WELLNESS') || r.grantedScopes.includes('BIOMARKERS'))))
+      .catch(() => setSharedWellness([]));
+  }, []);
   return (
     <PortalAccessProvider
       portal={portalId}
@@ -84,6 +92,29 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
           <h2 className="font-semibold">Sports workspace</h2>
           <p className="text-sm text-slate-600">Browse academy batches, coaches, sessions, tournaments and live streams, or manage your player profile. Attendance, grading exams and trainer reviews appear when your account has the required community permissions.</p>
           <nav aria-label="Sports shortcuts" className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">{navGroups.flatMap((group) => group.items).filter((item) => item.id !== 'overview' && (item.id !== 'trainer-review' || canReview) && (!['attendance', 'karate-exams'].includes(item.id) || canManageKarate)).map((item) => <a key={item.id} href={item.href} className="rounded-lg border border-slate-200 p-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50">{item.label}</a>)}</nav>
+        </CardContent></Card>
+        <Card className="mt-6"><CardContent className="space-y-3 p-6">
+          <h2 className="font-semibold">Member-Consented Wellness &amp; Biomarker Progress ({sharedWellness.length})</h2>
+          {sharedWellness.length === 0 ? (
+            <p className="text-sm text-slate-500">No residents have granted wellness sharing consent to your trainer account yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {sharedWellness.map((sw) => (
+                <div key={sw.grantUuid} className="rounded-lg border border-slate-200 p-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{sw.patientName}</span>
+                    <Badge variant="success">{sw.grantedScopes.join(', ')}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">Purpose: {sw.purpose}</p>
+                  {sw.biomarkers.length > 0 && (
+                    <p className="mt-1 text-xs text-slate-700">
+                      Shared metrics: {sw.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(' · ')}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent></Card>
         </>}
       </AppShell>
