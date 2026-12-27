@@ -3,7 +3,7 @@ import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createHealthIntelligenceApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { SharedPatientRecords } from '@manacommunityapp/types';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import TournamentsPage from './TournamentsPage';
 import CoachingPage from './CoachingPage';
@@ -79,11 +79,23 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName={portalName}
+        sidebarVariant="brand"
         activeItemId={analyticsRoute ? 'analytics' : sportsOpsRoute ? 'sports-ops' : tournaments ? 'tournaments' : liveScoring ? 'live-scoring' : live ? 'live' : sessions ? 'sessions' : attendance ? 'attendance' : karateExams ? 'karate-exams' : trainerReview ? 'trainer-review' : playerProfile ? 'players' : trainers ? 'coaches' : workforceRoute ? 'workforce' : coaching === 'batches' ? 'academy' : coaching === 'coaches' ? 'coach-directory' : 'overview'}
         navGroups={navGroups.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== 'trainer-review' || canReview) && (!['attendance', 'karate-exams'].includes(item.id) || canManageKarate)) }))}
-        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
+        headerActions={<Badge variant="success">{workspaceLabel} access verified</Badge>}
+        userMenu={
+          <UserProfileMenu
+            name={user.fullName || user.email || String(user.userId)}
+            email={user.email}
+            roleLabel={user.role || 'Sports'}
+            contextLabel={user.communityName || (user.communityId ? `Community #${user.communityId}` : 'Sports workspace')}
+            profileHref="/player-profile"
+            onLogout={onLogout}
+            busy={busy}
+          />
+        }
       >
         {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
         <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
