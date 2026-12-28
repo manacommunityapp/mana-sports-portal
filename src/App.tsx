@@ -17,6 +17,7 @@ import LiveStreamsPage from './LiveStreamsPage';
 import LiveScoringPage from './LiveScoringPage';
 import WorkforcePage from './WorkforcePage';
 import SportsOpsExtPage from './SportsOpsExtPage';
+import SportsCommunityHubPage from './SportsCommunityHubPage';
 import './index.css';
 
 const portalName = 'Mana Sports Portal';
@@ -38,6 +39,9 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'karate-exams', label: 'Karate grading exams', href: '/karate-exams' },
   { id: 'trainer-review', label: 'Trainer applications', href: '/trainer-applications' },
   { id: 'tournaments', label: 'Tournaments', href: '/tournaments' },
+  { id: 'fan-picks', label: 'Fan Picks', href: '/fan-picks' },
+  { id: 'challenges', label: 'Challenges', href: '/challenges' },
+  { id: 'rankings', label: 'Rankings', href: '/rankings' },
   { id: 'live-scoring', label: 'Live scoring', href: '/live-scoring' },
   { id: 'live', label: 'Live streams', href: '/live' },
   { id: 'sports-ops', label: 'Auctions, Passes & Sponsors', href: '/sports-ops' },
@@ -59,6 +63,9 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const karateExams = pathname === '/karate-exams';
   const trainerReview = pathname === '/trainer-applications';
   const playerProfile = pathname === '/player-profile';
+  const fanPicksRoute = pathname === '/fan-picks';
+  const challengesRoute = pathname === '/challenges';
+  const rankingsRoute = pathname === '/rankings';
   const sportsOpsRoute = pathname === '/sports-ops';
   const workforceRoute = pathname === '/workforce';
   const canReview = user.permissions?.includes('Create/Edit Sports Main') === true;
@@ -82,7 +89,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName={portalName}
         sidebarVariant="brand"
-        activeItemId={analyticsRoute ? 'analytics' : sportsOpsRoute ? 'sports-ops' : tournaments ? 'tournaments' : liveScoring ? 'live-scoring' : live ? 'live' : sessions ? 'sessions' : attendance ? 'attendance' : karateExams ? 'karate-exams' : trainerReview ? 'trainer-review' : playerProfile ? 'players' : trainers ? 'coaches' : workforceRoute ? 'workforce' : coaching === 'batches' ? 'academy' : coaching === 'coaches' ? 'coach-directory' : 'overview'}
+        activeItemId={analyticsRoute ? 'analytics' : sportsOpsRoute ? 'sports-ops' : tournaments ? 'tournaments' : fanPicksRoute ? 'fan-picks' : challengesRoute ? 'challenges' : rankingsRoute ? 'rankings' : liveScoring ? 'live-scoring' : live ? 'live' : sessions ? 'sessions' : attendance ? 'attendance' : karateExams ? 'karate-exams' : trainerReview ? 'trainer-review' : playerProfile ? 'players' : trainers ? 'coaches' : workforceRoute ? 'workforce' : coaching === 'batches' ? 'academy' : coaching === 'coaches' ? 'coach-directory' : 'overview'}
         navGroups={navGroups.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== 'trainer-review' || canReview) && (!['attendance', 'karate-exams'].includes(item.id) || canManageKarate)) }))}
         headerActions={<Badge variant="success">{workspaceLabel} access verified</Badge>}
         userMenu={
@@ -97,7 +104,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
           />
         }
       >
-        {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
+        {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage /> : fanPicksRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="fan-picks" /> : challengesRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="challenges" /> : rankingsRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="rankings" /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
         <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Account" value={user.fullName || user.email || user.userId} />
