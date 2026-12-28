@@ -14,7 +14,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function SportsOpsExtPage() {
+export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: { canManageAllSubscriptions?: boolean }) {
   const [tab, setTab] = useState<SportsTab>('auction');
   const [configId, setConfigId] = useState('1');
   const [loading, setLoading] = useState(true);
@@ -43,7 +43,7 @@ export default function SportsOpsExtPage() {
         ext.getAuctionCurrentPlayer(configId),
         ext.listAuctionPlayers(configId),
         ext.listAuctionTeams(configId),
-        ext.listAllCourtSubscriptions(),
+        canManageAllSubscriptions ? ext.listAllCourtSubscriptions() : ext.listMyCourtSubscriptions(),
         ext.listMySportsWaitlist(),
         ext.listReferees(),
         ext.listSponsors(),
@@ -62,7 +62,7 @@ export default function SportsOpsExtPage() {
     } finally {
       setLoading(false);
     }
-  }, [configId]);
+  }, [configId, canManageAllSubscriptions]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 

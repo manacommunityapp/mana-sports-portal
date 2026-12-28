@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createHealthIntelligenceApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { SharedPatientRecords } from '@manacommunityapp/types';
@@ -68,6 +68,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const rankingsRoute = pathname === '/rankings';
   const sportsOpsRoute = pathname === '/sports-ops';
   const workforceRoute = pathname === '/workforce';
+  const canManageAllSubscriptions = hasAnyRole(user.role, user.roles, ['ADMIN', 'SOCIETY_ADMIN', 'STAFF', 'FACILITY_MANAGER', 'SUPER_ADMIN']);
   const canReview = user.permissions?.includes('Create/Edit Sports Main') === true;
   const canManageKarate = Boolean(user.communityId) && canReview && (user.permissions?.some((permission) => ['View Sports Main', 'View Sports Menu'].includes(permission)) ?? false);
   const coaching = pathname === '/academy' ? 'batches' : pathname === '/coach-directory' ? 'coaches' : null;
@@ -104,7 +105,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
           />
         }
       >
-        {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage /> : fanPicksRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="fan-picks" /> : challengesRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="challenges" /> : rankingsRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="rankings" /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
+        {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage canManageAllSubscriptions={canManageAllSubscriptions} /> : fanPicksRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="fan-picks" /> : challengesRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="challenges" /> : rankingsRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="rankings" /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : <>
         <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Account" value={user.fullName || user.email || user.userId} />
