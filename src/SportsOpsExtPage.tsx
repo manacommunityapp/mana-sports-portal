@@ -16,7 +16,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
 
 export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: { canManageAllSubscriptions?: boolean }) {
   const [tab, setTab] = useState<SportsTab>('auction');
-  const [configId, setConfigId] = useState('1');
+  const [configId, setConfigId] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
@@ -38,11 +38,9 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    const activeConfigId = configId.trim();
     try {
-      const res = await Promise.allSettled([
-        ext.getAuctionCurrentPlayer(configId),
-        ext.listAuctionPlayers(configId),
-        ext.listAuctionTeams(configId),
+      const [subRes, waitRes, refRes, sponRes, merchRes, depRes] = await Promise.allSettled([
         canManageAllSubscriptions ? ext.listAllCourtSubscriptions() : ext.listMyCourtSubscriptions(),
         ext.listMySportsWaitlist(),
         ext.listReferees(),
@@ -50,15 +48,26 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
         ext.listSportsMerchandise(),
         ext.listSportsDeposits(),
       ]);
-      if (res[0].status === 'fulfilled') setCurrentPlayer(res[0].value);
-      if (res[1].status === 'fulfilled') setAuctionPlayers(res[1].value);
-      if (res[2].status === 'fulfilled') setAuctionTeams(res[2].value);
-      if (res[3].status === 'fulfilled') setSubscriptions(res[3].value);
-      if (res[4].status === 'fulfilled') setWaitlist(res[4].value);
-      if (res[5].status === 'fulfilled') setReferees(res[5].value);
-      if (res[6].status === 'fulfilled') setSponsors(res[6].value);
-      if (res[7].status === 'fulfilled') setMerchandise(res[7].value);
-      if (res[8].status === 'fulfilled') setDeposits(res[8].value);
+      if (subRes.status === 'fulfilled') setSubscriptions(subRes.value);
+      if (waitRes.status === 'fulfilled') setWaitlist(waitRes.value);
+      if (refRes.status === 'fulfilled') setReferees(refRes.value);
+      if (sponRes.status === 'fulfilled') setSponsors(sponRes.value);
+      if (merchRes.status === 'fulfilled') setMerchandise(merchRes.value);
+      if (depRes.status === 'fulfilled') setDeposits(depRes.value);
+      if (!activeConfigId) {
+        setCurrentPlayer({});
+        setAuctionPlayers([]);
+        setAuctionTeams([]);
+      } else {
+        const [curRes, playersRes, teamsRes] = await Promise.allSettled([
+          ext.getAuctionCurrentPlayer(activeConfigId),
+          ext.listAuctionPlayers(activeConfigId),
+          ext.listAuctionTeams(activeConfigId),
+        ]);
+        setCurrentPlayer(curRes.status === 'fulfilled' ? curRes.value : {});
+        setAuctionPlayers(playersRes.status === 'fulfilled' ? playersRes.value : []);
+        setAuctionTeams(teamsRes.status === 'fulfilled' ? teamsRes.value : []);
+      }
     } finally {
       setLoading(false);
     }
@@ -114,19 +123,25 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
       {!loading && tab === 'auction' && (
         <div className="space-y-4">
           <Card>
-            <CardHeader><CardTitle>Active Auction Stage (Config #{configId})</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{configId.trim() ? `Active Auction Stage (Config #${configId.trim()})` : 'Active Auction Stage'}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <Input placeholder="Auction Config ID" value={configId} onChange={(e) => setConfigId(e.target.value || '1')} className="max-w-32" />
-                <Button size="sm" variant="outline" onClick={() => void loadAll()}>Switch Auction</Button>
+                <Input placeholder="Auction Config ID" value={configId} onChange={(e) => setConfigId(e.target.value)} className="max-w-40" />
+                <Button size="sm" variant="outline" disabled={!configId.trim()} onClick={() => void loadAll()}>Load Auction</Button>
               </div>
-              <p>On the Block: <strong>{textOf(currentPlayer, 'playerName', 'name')}</strong> · Base/Current: <strong>{textOf(currentPlayer, 'currentBid', 'basePrice')}</strong></p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={busy} onClick={() => void runAction('Submitted next bid.', () => ext.submitAuctionBid({ configId: Number(configId), playerId: currentPlayer.id, amount: Number(currentPlayer.currentBid ?? 100) + 50 }))}>Bid +50</Button>
-                <Button size="sm" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player marked SOLD.', () => ext.markAuctionPlayerSold({ configId: Number(configId), playerId: currentPlayer.id }))}>Mark Sold</Button>
-                <Button size="sm" variant="outline" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(currentPlayer.id)))}>Pass</Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Last action undone.', () => ext.undoAuctionAction(configId))}>Undo Last</Button>
-              </div>
+              {!configId.trim() ? (
+                <EmptyState title="No auction selected" description="Enter a live auction config ID above to view players, teams, and place bids." />
+              ) : (
+                <>
+                  <p>On the Block: <strong>{textOf(currentPlayer, 'playerName', 'name')}</strong> · Base/Current: <strong>{textOf(currentPlayer, 'currentBid', 'basePrice')}</strong></p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Submitted next bid.', () => ext.submitAuctionBid({ configId: Number(configId), playerId: currentPlayer.id, amount: Number(currentPlayer.currentBid ?? 100) + 50 }))}>Bid +50</Button>
+                    <Button size="sm" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player marked SOLD.', () => ext.markAuctionPlayerSold({ configId: Number(configId), playerId: currentPlayer.id }))}>Mark Sold</Button>
+                    <Button size="sm" variant="outline" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(currentPlayer.id)))}>Pass</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Last action undone.', () => ext.undoAuctionAction(configId.trim()))}>Undo Last</Button>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
