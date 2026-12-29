@@ -11,7 +11,7 @@ export default function TournamentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
-  const [aiSchedules, setAiSchedules] = useState<Record<number, AutomationFixtureScheduleResult>>({});
+  const [aiSchedules, setAiSchedules] = useState<Record<number, AutomationFixtureScheduleResult & { byAi: boolean }>>({});
   const [aiBusyId, setAiBusyId] = useState<number | null>(null);
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -32,7 +32,7 @@ export default function TournamentsPage() {
         participantCount: totalParticipants,
         venueName: firstEvent?.venue?.name || 'Main Court',
       });
-      setAiSchedules((prev) => ({ ...prev, [row.id]: res.data }));
+      setAiSchedules((prev) => ({ ...prev, [row.id]: { ...res.data, byAi: res.status === 'success' } }));
     } finally {
       setAiBusyId(null);
     }
@@ -51,7 +51,7 @@ export default function TournamentsPage() {
         <Button variant="outline" size="sm" disabled={aiBusyId === row.id} onClick={() => void generateFixtures(row)}>{aiBusyId === row.id ? 'Scheduling…' : 'AI Auto-Schedule Fixtures'}</Button>
       </div>
       {aiSchedules[row.id] ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950 space-y-1.5">
-        <div className="flex items-center justify-between font-semibold"><span>AI Fixture Plan · {aiSchedules[row.id].format}</span><Badge variant="success">{aiSchedules[row.id].totalRounds} rounds (~{aiSchedules[row.id].estimatedDurationHours}h)</Badge></div>
+        <div className="flex items-center justify-between font-semibold"><span>{aiSchedules[row.id].byAi ? 'AI Fixture Plan' : 'Rough outline (AI is not available)'} · {aiSchedules[row.id].format}</span><Badge variant="success">{aiSchedules[row.id].totalRounds} rounds (~{aiSchedules[row.id].estimatedDurationHours}h)</Badge></div>
         {aiSchedules[row.id].rounds.map((r) => <div key={r.round}>{r.label}: {r.matchesCount} matches · {r.slotHint}</div>)}
       </div> : null}
       {selected === row.id ? <ul className="divide-y border-t">{(row.sportsEvents || []).length ? row.sportsEvents!.map((event) => <li key={event.id} className="py-3"><div className="font-medium">{event.name}</div><div className="text-sm text-slate-600">{[event.sport?.name, event.venue?.name, event.eventDateStart, event.status].filter(Boolean).join(' · ')}</div><div className="text-xs text-slate-500">Registered {event.registeredCount ?? '—'} / {event.maxParticipants ?? '—'}</div></li>) : <li className="py-3 text-sm text-slate-600">No sports events listed.</li>}</ul> : null}
