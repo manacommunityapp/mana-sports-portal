@@ -15,6 +15,8 @@ import {
   StatCard,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
 type AnyRec = Record<string, unknown>;
 
@@ -41,6 +43,9 @@ export default function SportsInsurancePage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
+  const [problems, setProblems] = useState(NO_PROBLEMS);
+  // The backend has no insurance addresses at all while the feature is switched off there.
+  const [switchedOff, setSwitchedOff] = useState(false);
   const [catalogue, setCatalogue] = useState<AnyRec[]>([]);
   const [enquiries, setEnquiries] = useState<AnyRec[]>([]);
 
@@ -53,12 +58,17 @@ export default function SportsInsurancePage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [catRes, enqRes] = await Promise.allSettled([
-        api.get<unknown>('/insurance/catalogue'),
-        api.get<unknown>('/insurance/group-enquiries'),
+      const loads = trackLoads();
+      const products = api.get<unknown>('/insurance/catalogue');
+      const [missing, catalogueRows, enquiryRows] = await Promise.all([
+        products.then(() => false, (cause: unknown) => (cause as { status?: unknown } | null)?.status === 404),
+        loads.load('insurance products', products, null),
+        loads.load('your enquiries', api.get<unknown>('/insurance/group-enquiries'), null),
       ]);
-      setCatalogue(catRes.status === 'fulfilled' ? asList(catRes.value) : []);
-      setEnquiries(enqRes.status === 'fulfilled' ? asList(enqRes.value) : []);
+      setSwitchedOff(missing);
+      setCatalogue(asList(catalogueRows));
+      setEnquiries(asList(enquiryRows));
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -99,6 +109,15 @@ export default function SportsInsurancePage() {
     }
   };
 
+  if (switchedOff) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Sports Group Insurance" description="Request accidental and tournament cover for teams and squads via verified IRDAI partners with explicit DPDP consent." />
+        <EmptyState title="Insurance is not available" description="Insurance is not switched on for this server, so enquiries cannot be sent." />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -112,10 +131,12 @@ export default function SportsInsurancePage() {
         </NotificationBanner>
       )}
 
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard label="Verified Insurance Products" value={catalogue.length} />
-        <StatCard label="My Team Enquiries" value={enquiries.length} />
-        <StatCard label="Sports Team Enquiries" value={enquiries.filter((e) => e.organisationType === 'SPORTS_TEAM').length} />
+        <StatCard label="Verified Insurance Products" value={countOf(problems, catalogue.length, 'insurance products')} />
+        <StatCard label="My Team Enquiries" value={countOf(problems, enquiries.length, 'your enquiries')} />
+        <StatCard label="Sports Team Enquiries" value={countOf(problems, enquiries.filter((e) => e.organisationType === 'SPORTS_TEAM').length, 'your enquiries')} />
       </div>
 
       {loading ? (
@@ -149,9 +170,9 @@ export default function SportsInsurancePage() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>My Group Enquiries ({enquiries.length})</CardTitle></CardHeader>
+            <CardHeader><CardTitle>My Group Enquiries ({countOf(problems, enquiries.length, 'your enquiries')})</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {enquiries.length === 0 ? (
+              {problems.failed.has('your enquiries') ? null : enquiries.length === 0 ? (
                 <EmptyState title="No enquiries yet" description="Submitted sports group insurance enquiries appear here." />
               ) : (
                 enquiries.map((enq, idx) => (
