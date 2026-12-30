@@ -13,6 +13,7 @@ import {
   Spinner,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { StatusPill, StitchTabs } from './components/SportsUi';
 
 type Tab = 'fan-picks' | 'challenges' | 'rankings';
 type AnyRec = Record<string, unknown>;
@@ -141,11 +142,16 @@ export default function SportsCommunityHubPage({
 
       {notice ? <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner> : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={tab === 'fan-picks' ? 'primary' : 'outline'} onClick={() => setTab('fan-picks')}>Fan Picks ({fanMatches.length})</Button>
-        <Button size="sm" variant={tab === 'challenges' ? 'primary' : 'outline'} onClick={() => setTab('challenges')}>Challenges ({challenges.length})</Button>
-        <Button size="sm" variant={tab === 'rankings' ? 'primary' : 'outline'} onClick={() => setTab('rankings')}>Rankings ({rankings.length})</Button>
-      </div>
+      <StitchTabs
+        tabs={[
+          { id: 'fan-picks', label: 'Fan picks', count: fanMatches.length },
+          { id: 'challenges', label: 'Challenges', count: challenges.length },
+          { id: 'rankings', label: 'Rankings', count: rankings.length },
+        ]}
+        activeId={tab}
+        onChange={setTab}
+        ariaLabel="Community sports sections"
+      />
 
       {loading ? <Spinner label="Loading sports community hub" /> : null}
 
@@ -248,8 +254,8 @@ export default function SportsCommunityHubPage({
               <CardContent className="divide-y p-4">
                 {rankings.map((r, idx) => (
                   <div key={String(r.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm">
-                    <span><strong className="mr-2 text-indigo-700">#{textOf(r, 'rankPosition', 'rank') === '—' ? idx + 1 : textOf(r, 'rankPosition', 'rank')}</strong>{textOf(r, 'playerName', 'userName', 'name')}</span>
-                    <span className="text-xs text-slate-500">{textOf(r, 'points', 'ratingPoints')} pts · W {textOf(r, 'wins')} / L {textOf(r, 'losses')}</span>
+                    <span><strong className="sports-mono mr-2 text-[var(--primary)]">#{textOf(r, 'rankPosition', 'rank') === '—' ? idx + 1 : textOf(r, 'rankPosition', 'rank')}</strong>{textOf(r, 'playerName', 'userName', 'name')}</span>
+                    <StatusPill tone="neutral" className="sports-mono">{textOf(r, 'points', 'ratingPoints')} pts · W {textOf(r, 'wins')} / L {textOf(r, 'losses')}</StatusPill>
                   </div>
                 ))}
               </CardContent>

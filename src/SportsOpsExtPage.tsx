@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { SportsIcon, StatusPill, StitchTabs } from './components/SportsUi';
 
 const ext = createPortalModulesApi(api);
 type SportsTab = 'auction' | 'subscriptions-waitlist' | 'referees-sponsors' | 'merch-deposits';
+
+const OPS_TABS: ReadonlyArray<{ id: SportsTab; label: string }> = [
+  { id: 'auction', label: 'Live player auction' },
+  { id: 'subscriptions-waitlist', label: 'Subscriptions & waitlist' },
+  { id: 'referees-sponsors', label: 'Referees & sponsors' },
+  { id: 'merch-deposits', label: 'Merchandise & deposits' },
+];
 
 function textOf(row: PortalRecord, ...keys: string[]): string {
   for (const key of keys) {
@@ -73,7 +81,9 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
     }
   }, [configId, canManageAllSubscriptions]);
 
-  useEffect(() => { void loadAll(); }, [loadAll]);
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
 
   async function runAction(msg: string, fn: () => Promise<unknown>) {
     setBusy(true);
@@ -92,93 +102,189 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Live Player Auction, Court Subscriptions, Referees & Sponsors"
-        description="Operate live league player auctions, manage recurring court subscriptions & waitlists, onboard referees & sponsors, and track merch & security deposits."
+        title="Sports operations"
+        description="Permission-gated hub for live player auctions, court waitlists, referees, sponsors, and held deposits."
+        actions={
+          <StatusPill tone="success">
+            <SportsIcon name="shield" className="h-3.5 w-3.5" />
+            Operations access active
+          </StatusPill>
+        }
       />
 
-      {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {notice ? <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner> : null}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Auction Pool" value={auctionPlayers.length} helper={`Teams: ${auctionTeams.length}`} />
-        <StatCard label="Court Subscriptions" value={subscriptions.length} helper={`Waitlist: ${waitlist.length}`} />
-        <StatCard label="Referees & Sponsors" value={referees.length + sponsors.length} />
-        <StatCard label="Security Deposits" value={deposits.length} helper={`Merch SKUs: ${merchandise.length}`} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Auction pool" value={auctionPlayers.length} helper={`Teams: ${auctionTeams.length}`} />
+        <StatCard label="Court subscriptions" value={subscriptions.length} helper={`Waitlist: ${waitlist.length}`} />
+        <StatCard label="Referees & sponsors" value={referees.length + sponsors.length} />
+        <StatCard label="Security deposits" value={deposits.length} helper={`Merch SKUs: ${merchandise.length}`} />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ['auction', 'Live Player Auction'],
-            ['subscriptions-waitlist', 'Subscriptions & Waitlist'],
-            ['referees-sponsors', 'Referees & Sponsors'],
-            ['merch-deposits', 'Merchandise & Deposits'],
-          ] as Array<[SportsTab, string]>
-        ).map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>{label}</Button>
-        ))}
-      </div>
+      <StitchTabs tabs={OPS_TABS} activeId={tab} onChange={setTab} ariaLabel="Sports operations sections" />
 
-      {loading ? <div className="grid min-h-40 place-items-center"><Spinner label="Loading sports operations" /></div> : null}
+      {loading ? (
+        <div className="grid min-h-40 place-items-center">
+          <Spinner label="Loading sports operations" />
+        </div>
+      ) : null}
 
       {!loading && tab === 'auction' && (
         <div className="space-y-4">
           <Card>
-            <CardHeader><CardTitle>{configId.trim() ? `Active Auction Stage (Config #${configId.trim()})` : 'Active Auction Stage'}</CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <Input placeholder="Auction Config ID" value={configId} onChange={(e) => setConfigId(e.target.value)} className="max-w-40" />
-                <Button size="sm" variant="outline" disabled={!configId.trim()} onClick={() => void loadAll()}>Load Auction</Button>
-              </div>
-              {!configId.trim() ? (
-                <EmptyState title="No auction selected" description="Enter a live auction config ID above to view players, teams, and place bids." />
-              ) : (
-                <>
-                  <p>On the Block: <strong>{textOf(currentPlayer, 'playerName', 'name')}</strong> · Base/Current: <strong>{textOf(currentPlayer, 'currentBid', 'basePrice')}</strong></p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Submitted next bid.', () => ext.submitAuctionBid({ configId: Number(configId), playerId: currentPlayer.id, amount: Number(currentPlayer.currentBid ?? 100) + 50 }))}>Bid +50</Button>
-                    <Button size="sm" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player marked SOLD.', () => ext.markAuctionPlayerSold({ configId: Number(configId), playerId: currentPlayer.id }))}>Mark Sold</Button>
-                    <Button size="sm" variant="outline" disabled={busy || !currentPlayer.id} onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(currentPlayer.id)))}>Pass</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Last action undone.', () => ext.undoAuctionAction(configId.trim()))}>Undo Last</Button>
-                  </div>
-                </>
-              )}
+            <CardContent className="flex flex-wrap items-end justify-between gap-3 p-4 pt-4">
+              <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-xs font-semibold text-[var(--foreground)]">
+                Auction config ID
+                <Input
+                  className="sports-mono"
+                  placeholder="Enter auction config ID (e.g. 1)"
+                  value={configId}
+                  onChange={(e) => setConfigId(e.target.value)}
+                />
+              </label>
+              <Button size="sm" variant="outline" disabled={!configId.trim()} onClick={() => void loadAll()}>
+                Load auction
+              </Button>
             </CardContent>
           </Card>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {auctionTeams.map((t, idx) => (
-              <Card key={String(t.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <span>{textOf(t, 'teamName', 'name')}</span>
-                <Badge>Purse: {textOf(t, 'remainingPurse', 'budget')}</Badge>
-              </CardContent></Card>
-            ))}
-          </div>
+          {!configId.trim() ? (
+            <EmptyState
+              title="No auction selected"
+              description="Enter a live auction config ID above to view players on the block, team purses, and place bids."
+            />
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+              <Card className="border-2 border-[#004AC6]/40 lg:col-span-2">
+                <CardContent className="space-y-4 p-5 pt-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <StatusPill tone="success">On the block</StatusPill>
+                      <h2 className="text-lg font-bold text-[var(--foreground)]">
+                        {textOf(currentPlayer, 'playerName', 'name')}
+                      </h2>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Auction Config #{configId.trim()} · {auctionPlayers.length} players in pool
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs font-semibold text-[var(--muted-foreground)]">Current bid</p>
+                      <p className="sports-mono text-2xl font-bold text-[var(--primary)]">
+                        {textOf(currentPlayer, 'currentBid', 'basePrice')}
+                      </p>
+                      <p className="sports-mono text-xs text-[var(--muted-foreground)]">
+                        Base: {textOf(currentPlayer, 'basePrice')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || !currentPlayer.id}
+                      onClick={() =>
+                        void runAction('Submitted next bid.', () =>
+                          ext.submitAuctionBid({
+                            configId: Number(configId),
+                            playerId: currentPlayer.id,
+                            amount: Number(currentPlayer.currentBid ?? 100) + 50,
+                          }),
+                        )
+                      }
+                    >
+                      Bid +50
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={busy || !currentPlayer.id}
+                      onClick={() =>
+                        void runAction('Player marked SOLD.', () =>
+                          ext.markAuctionPlayerSold({ configId: Number(configId), playerId: currentPlayer.id }),
+                        )
+                      }
+                    >
+                      Mark sold
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || !currentPlayer.id}
+                      onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(currentPlayer.id)))}
+                    >
+                      Pass player
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => void runAction('Last action undone.', () => ext.undoAuctionAction(configId.trim()))}
+                    >
+                      <SportsIcon name="undo" className="h-4 w-4" />
+                      Undo
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Team purses</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {auctionTeams.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]">No teams loaded for this auction.</p>
+                  ) : (
+                    auctionTeams.map((t, idx) => (
+                      <div
+                        key={String(t.id ?? idx)}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[#F2F3FF] p-3 text-sm"
+                      >
+                        <span className="font-semibold text-[var(--foreground)]">{textOf(t, 'teamName', 'name')}</span>
+                        <span className="sports-mono font-semibold text-[var(--primary)]">
+                          {textOf(t, 'remainingPurse', 'budget')}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </div>
       )}
 
       {!loading && tab === 'subscriptions-waitlist' && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Court Subscriptions</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Court subscriptions</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {subscriptions.length === 0 ? <EmptyState title="No court subscriptions" description="Recurring member court passes appear here." /> : subscriptions.map((s, idx) => (
-                <div key={String(s.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(s, 'courtName', 'planName')}</span>
-                  <Badge variant="success">{textOf(s, 'status')}</Badge>
-                </div>
-              ))}
+              {subscriptions.length === 0 ? (
+                <EmptyState title="No court subscriptions" description="Recurring member court passes appear here." />
+              ) : (
+                subscriptions.map((s, idx) => (
+                  <div key={String(s.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm">
+                    <span className="font-medium">{textOf(s, 'courtName', 'planName')}</span>
+                    <StatusPill tone="success">{textOf(s, 'status')}</StatusPill>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Slot Waitlist Queue</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Slot waitlist queue</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {waitlist.length === 0 ? <EmptyState title="Waitlist empty" description="Queued court slot requests appear here." /> : waitlist.map((w, idx) => (
-                <div key={String(w.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(w, 'courtName', 'slot')}</span>
-                  <Badge>{textOf(w, 'status')}</Badge>
-                </div>
-              ))}
+              {waitlist.length === 0 ? (
+                <EmptyState title="Waitlist empty" description="Queued court slot requests appear here." />
+              ) : (
+                waitlist.map((w, idx) => (
+                  <div key={String(w.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm">
+                    <span className="font-medium">{textOf(w, 'courtName', 'slot')}</span>
+                    <StatusPill tone="warning">{textOf(w, 'status')}</StatusPill>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
@@ -187,38 +293,52 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
       {!loading && tab === 'referees-sponsors' && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Match Officials & Referees</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Match officials &amp; referees</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex gap-2">
                 <Input placeholder="Referee name" value={refName} onChange={(e) => setRefName(e.target.value)} />
-                <Button disabled={busy || !refName.trim()} onClick={() => void runAction('Referee added.', async () => {
-                  await ext.createReferee({ name: refName.trim(), sport: 'MULTI_SPORT' });
-                  setRefName('');
-                })}>Add Referee</Button>
+                <Button
+                  disabled={busy || !refName.trim()}
+                  onClick={() =>
+                    void runAction('Referee added.', async () => {
+                      await ext.createReferee({ name: refName.trim(), sport: 'MULTI_SPORT' });
+                      setRefName('');
+                    })
+                  }
+                >
+                  Add referee
+                </Button>
               </div>
               {referees.map((r, idx) => (
-                <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                  <span>{textOf(r, 'name', 'fullName')}</span>
-                  <Badge>{textOf(r, 'sport', 'certification')}</Badge>
+                <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
+                  <span className="font-medium">{textOf(r, 'name', 'fullName')}</span>
+                  <StatusPill tone="neutral">{textOf(r, 'sport', 'certification')}</StatusPill>
                 </div>
               ))}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>League Sponsors</CardTitle></CardHeader>
+            <CardHeader><CardTitle>League sponsors</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex gap-2">
                 <Input placeholder="Sponsor brand name" value={sponsorName} onChange={(e) => setSponsorName(e.target.value)} />
-                <Button disabled={busy || !sponsorName.trim()} onClick={() => void runAction('Sponsor registered.', async () => {
-                  await ext.createSponsor({ name: sponsorName.trim(), tier: 'GOLD' });
-                  setSponsorName('');
-                })}>Add Sponsor</Button>
+                <Button
+                  disabled={busy || !sponsorName.trim()}
+                  onClick={() =>
+                    void runAction('Sponsor registered.', async () => {
+                      await ext.createSponsor({ name: sponsorName.trim(), tier: 'GOLD' });
+                      setSponsorName('');
+                    })
+                  }
+                >
+                  Add sponsor
+                </Button>
               </div>
               {sponsors.map((sp, idx) => (
-                <div key={String(sp.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                  <span>{textOf(sp, 'name', 'brandName')}</span>
-                  <Badge variant="info">{textOf(sp, 'tier')}</Badge>
+                <div key={String(sp.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
+                  <span className="font-medium">{textOf(sp, 'name', 'brandName')}</span>
+                  <StatusPill tone="warning">{textOf(sp, 'tier')}</StatusPill>
                 </div>
               ))}
             </CardContent>
@@ -229,34 +349,60 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
       {!loading && tab === 'merch-deposits' && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Clubhouse Merchandise</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Clubhouse merchandise</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <Input placeholder="Merch item (e.g. Match Jersey)" value={merchName} onChange={(e) => setMerchName(e.target.value)} />
-                <Input type="number" placeholder="Price INR" value={merchPrice} onChange={(e) => setMerchPrice(e.target.value)} />
-                <Button disabled={busy || !merchName.trim()} onClick={() => void runAction('Merch item listed.', async () => {
-                  await ext.createSportsMerchandise({ name: merchName.trim(), price: Number(merchPrice) || 499 });
-                  setMerchName(''); setMerchPrice('');
-                })}>Add Item</Button>
+                <Input className="sports-mono w-32" type="number" placeholder="Price INR" value={merchPrice} onChange={(e) => setMerchPrice(e.target.value)} />
+                <Button
+                  disabled={busy || !merchName.trim()}
+                  onClick={() =>
+                    void runAction('Merch item listed.', async () => {
+                      await ext.createSportsMerchandise({ name: merchName.trim(), price: Number(merchPrice) || 499 });
+                      setMerchName('');
+                      setMerchPrice('');
+                    })
+                  }
+                >
+                  Add item
+                </Button>
               </div>
               {merchandise.map((m, idx) => (
-                <div key={String(m.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                  <span>{textOf(m, 'name', 'title')}</span>
-                  <Badge>INR {textOf(m, 'price')}</Badge>
+                <div key={String(m.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
+                  <span className="font-medium">{textOf(m, 'name', 'title')}</span>
+                  <span className="sports-mono rounded-full bg-[#EAEDFF] px-2.5 py-0.5 text-xs font-semibold text-[#434655]">
+                    INR {textOf(m, 'price')}
+                  </span>
                 </div>
               ))}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Equipment & Court Deposits</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Equipment &amp; court deposits</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {deposits.length === 0 ? <EmptyState title="No held deposits" description="Active refundable equipment/tournament deposits appear here." /> : deposits.map((dep, idx) => (
-                <div key={String(dep.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <div><p className="font-semibold">{textOf(dep, 'memberName', 'reason')}</p><p className="text-xs text-slate-500">INR {textOf(dep, 'amount')} · {textOf(dep, 'status')}</p></div>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Deposit released.', () => ext.releaseSportsDeposit(String(dep.id ?? idx)))}>Release</Button>
-                </div>
-              ))}
+              {deposits.length === 0 ? (
+                <EmptyState title="No held deposits" description="Active refundable equipment/tournament deposits appear here." />
+              ) : (
+                deposits.map((dep, idx) => (
+                  <div key={String(dep.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm">
+                    <div>
+                      <p className="font-semibold">{textOf(dep, 'memberName', 'reason')}</p>
+                      <p className="sports-mono text-xs text-[var(--muted-foreground)]">
+                        INR {textOf(dep, 'amount')} · {textOf(dep, 'status')}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void runAction('Deposit released.', () => ext.releaseSportsDeposit(String(dep.id ?? idx)))}
+                    >
+                      Release
+                    </Button>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>

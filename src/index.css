@@ -2,3 +2,142 @@
 @import '@manacommunityapp/ui-kit/tokens.css';
 @source '../node_modules/@manacommunityapp/ui-kit/src/**/*.{ts,tsx}';
 
+/*
+ * Mana Sports Portal — Stitch Design System Tokens
+ * Preserves @manacommunityapp/ui-kit semantic token names while applying
+ * the Sapphire Blue (#004AC6), Saffron Amber (#855300), Community Mint (#006247),
+ * and vertical indigo-violet sidebar palette from Stitch DESIGN.md.
+ */
+:root {
+  /* Surfaces */
+  --mana-bg-base: #f0f4ff;
+  --mana-bg-card: #ffffff;
+  --mana-bg-elevated: #f2f3ff;
+  --mana-bg-input: #ffffff;
+  --sports-surface-container: #eaedff;
+  --sports-surface-container-high: #e1e5fa;
+  --sports-surface-variant: #faf8ff;
+
+  /* Borders */
+  --mana-border: #c3c6d7;
+  --mana-border-hover: #94a3b8;
+
+  /* Ink */
+  --mana-text-primary: #131b2e;
+  --mana-text-muted: #434655;
+  --mana-text-dim: #64748b;
+
+  /* Primary: Sapphire Blue */
+  --mana-accent: #004ac6;
+  --mana-accent-hover: #2563eb;
+  --mana-accent-pressed: #003999;
+  --mana-accent-glow: rgba(0, 74, 198, 0.14);
+  --mana-accent-soft: #eaedff;
+
+  /* Secondary: Saffron Amber */
+  --sports-secondary: #855300;
+  --sports-secondary-container: #fef3c7;
+  --sports-on-secondary-container: #684000;
+
+  /* Status */
+  --mana-success: #006247;
+  --sports-success-container: #e6faf5;
+  --sports-on-success-container: #00513b;
+  --mana-warning: #855300;
+  --sports-warning-container: #fef3c7;
+  --sports-on-warning-container: #684000;
+  --mana-danger: #ba1a1a;
+  --sports-error-container: #ffdad6;
+  --sports-on-error-container: #93000a;
+
+  /* Semantic overrides for ui-kit components */
+  --background: var(--mana-bg-base);
+  --foreground: var(--mana-text-primary);
+  --card: var(--mana-bg-card);
+  --card-foreground: var(--mana-text-primary);
+  --popover: var(--mana-bg-card);
+  --popover-foreground: var(--mana-text-primary);
+  --primary: var(--mana-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--sports-secondary-container);
+  --secondary-foreground: var(--sports-on-secondary-container);
+  --muted: var(--mana-bg-elevated);
+  --muted-foreground: var(--mana-text-muted);
+  --accent: var(--sports-surface-container);
+  --accent-foreground: var(--mana-accent);
+  --destructive: var(--mana-danger);
+  --destructive-foreground: #ffffff;
+  --success: var(--mana-success);
+  --warning: var(--mana-warning);
+  --border: var(--mana-border);
+  --input-background: var(--mana-bg-input);
+  --ring: #004ac6;
+  --radius: 0.75rem;
+
+  /* Vertical Indigo-Violet Sidebar */
+  --hero-gradient: linear-gradient(180deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+  --sidebar: #1e1b4b;
+  --sidebar-foreground: #eef0ff;
+  --sidebar-muted: #b4c5ff;
+  --sidebar-primary: #004ac6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6faf5;
+  --sidebar-accent-foreground: #00513b;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+
+  /* Typography */
+  --mana-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-heading: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Stitch Active Nav Pill: Community Mint (#E6FAF5 / #00513B) inside the indigo-violet sidebar */
+.bg-sidebar nav a[aria-current='page'],
+.bg-sidebar nav button[aria-current='page'] {
+  background-color: var(--sports-success-container);
+  color: var(--sports-on-success-container);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+
+.bg-sidebar nav a[aria-current='page'] svg,
+.bg-sidebar nav button[aria-current='page'] svg {
+  color: var(--mana-success);
+}
+
+.bg-sidebar nav a:not([aria-current='page']) svg {
+  color: var(--sidebar-muted);
+}
+
+/* Crisp tabular numbers & Stitch hairline elevation */
+.sports-mono {
+  font-family: var(--mana-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sports-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+}
+
+.sports-card-interactive {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.sports-card-interactive:hover {
+  border-color: var(--mana-accent);
+  background-color: var(--mana-bg-elevated);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sports-card-interactive,
+  button,
+  a {
+    transition: none !important;
+  }
+}

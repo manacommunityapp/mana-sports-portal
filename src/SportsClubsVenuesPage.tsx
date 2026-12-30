@@ -15,16 +15,17 @@ import {
   StatCard,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { StatusPill, StitchTabs } from './components/SportsUi';
 
 export type ClubsVenuesTab = 'feed' | 'my-teams' | 'my-auctions' | 'venues';
 
 type AnyRec = Record<string, unknown>;
 
-const TABS: Array<[ClubsVenuesTab, string]> = [
-  ['feed', 'Match Feed'],
-  ['my-teams', 'My Teams'],
-  ['my-auctions', 'My Auctions'],
-  ['venues', 'Venues'],
+const TABS: Array<{ id: ClubsVenuesTab; label: string }> = [
+  { id: 'feed', label: 'Match feed' },
+  { id: 'my-teams', label: 'My teams' },
+  { id: 'my-auctions', label: 'My auctions' },
+  { id: 'venues', label: 'Venues' },
 ];
 
 function asList(value: unknown): AnyRec[] {
@@ -48,22 +49,24 @@ function textOf(row: AnyRec, ...keys: string[]): string {
 function MatchCard({ match }: { match: AnyRec }) {
   const status = textOf(match, 'status');
   return (
-    <div className="rounded-lg border border-slate-200 p-3 text-sm">
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">
+        <span className="font-semibold text-[var(--foreground)]">
           {textOf(match, 'teamAName')} vs {textOf(match, 'teamBName')}
         </span>
-        <Badge variant={status === 'LIVE' ? 'success' : 'default'}>{status}</Badge>
+        <StatusPill tone={status === 'LIVE' ? 'success' : 'neutral'} dot={status === 'LIVE'}>
+          {status}
+        </StatusPill>
       </div>
-      <p className="mt-1 text-xs text-slate-600">
+      <p className="mt-1 text-xs text-[var(--muted-foreground)]">
         {textOf(match, 'sportName')} · {textOf(match, 'tournamentName', 'eventName')} · {textOf(match, 'roundName')}
       </p>
       {(match.scoreTeamA || match.scoreTeamB) ? (
-        <p className="mt-1 font-medium text-emerald-800">
+        <p className="sports-mono mt-1 font-semibold text-[#006247]">
           {textOf(match, 'scoreTeamA')} — {textOf(match, 'scoreTeamB')}
         </p>
       ) : null}
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-[var(--muted-foreground)]">
         {match.winnerName ? `Winner: ${textOf(match, 'winnerName')} · ` : ''}
         {textOf(match, 'venueName')}
         {match.scheduledAt ? ` · ${textOf(match, 'scheduledAt')}` : ''}
@@ -186,13 +189,7 @@ export default function SportsClubsVenuesPage({
         <StatCard label="Sports Venues" value={venues.length} />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>
-            {label}
-          </Button>
-        ))}
-      </div>
+      <StitchTabs tabs={TABS} activeId={tab} onChange={setTab} ariaLabel="Match feed and clubs sections" />
 
       {loading ? (
         <div className="grid min-h-40 place-items-center">
