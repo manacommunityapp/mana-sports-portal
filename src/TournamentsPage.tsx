@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, CardContent, EmptyState, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
-import { createAutomationApi, createSportsPortalApi, type AutomationFixtureScheduleResult, type SportsTournamentSummary } from '@manacommunityapp/api-sdk';
+import { Button, Card, CardContent, EmptyState, NodControlPanel, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { createAutomationApi, createNodApi, createSportsPortalApi, NOD_PORTAL_PROFILES, type AutomationFixtureScheduleResult, type SportsTournamentSummary } from '@manacommunityapp/api-sdk';
 import { api } from './lib/api';
 import { SportsIcon, StatusPill, type StatusPillTone } from './components/SportsUi';
 
 const sports = createSportsPortalApi(api);
 const automationApi = createAutomationApi();
+const nodApi = createNodApi({ portal: 'sports' });
+const nodProfile = NOD_PORTAL_PROFILES.sports;
 
 type FeedMatch = Record<string, unknown>;
 
@@ -257,6 +259,15 @@ export default function TournamentsPage() {
           </Card>
         </section>
       ) : null}
+
+      <NodControlPanel
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        defaultWorkflow={nodProfile.defaultWorkflows[0]}
+        guardrails={nodProfile.guardrails}
+      />
     </div>
   );
 }
