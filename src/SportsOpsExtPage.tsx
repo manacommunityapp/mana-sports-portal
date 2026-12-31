@@ -22,6 +22,12 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
+function sportOf(tournament: PortalRecord | undefined): string {
+  const sport = tournament?.sport;
+  if (sport && typeof sport === 'object') return textOf(sport as PortalRecord, 'name');
+  return tournament ? textOf(tournament, 'sportName', 'sport') : '-';
+}
+
 export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: { canManageAllSubscriptions?: boolean }) {
   const [tab, setTab] = useState<SportsTab>('auction');
   const [configId, setConfigId] = useState('');
@@ -39,6 +45,11 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
   const [merchandise, setMerchandise] = useState<PortalRecord[]>([]);
   const [deposits, setDeposits] = useState<PortalRecord[]>([]);
 
+  const [tournaments, setTournaments] = useState<PortalRecord[]>([]);
+  const [tournamentId, setTournamentId] = useState('');
+  const [teamId, setTeamId] = useState('');
+  const [people, setPeople] = useState<PortalRecord[]>([]);
+  const [refereeId, setRefereeId] = useState('');
   const [refName, setRefName] = useState('');
   const [sponsorName, setSponsorName] = useState('');
   const [merchName, setMerchName] = useState('');
@@ -48,13 +59,14 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
     setLoading(true);
     const activeConfigId = configId.trim();
     try {
-      const [subRes, waitRes, refRes, sponRes, merchRes, depRes] = await Promise.allSettled([
+      const [subRes, waitRes, refRes, sponRes, merchRes, depRes, tourRes] = await Promise.allSettled([
         canManageAllSubscriptions ? ext.listAllCourtSubscriptions() : ext.listMyCourtSubscriptions(),
         ext.listMySportsWaitlist(),
         ext.listReferees(),
         ext.listSponsors(),
         ext.listSportsMerchandise(),
         ext.listSportsDeposits(),
+        api.get<PortalRecord[]>('/sports/tournaments/community'),
       ]);
       if (subRes.status === 'fulfilled') setSubscriptions(subRes.value);
       if (waitRes.status === 'fulfilled') setWaitlist(waitRes.value);
@@ -62,6 +74,7 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
       if (sponRes.status === 'fulfilled') setSponsors(sponRes.value);
       if (merchRes.status === 'fulfilled') setMerchandise(merchRes.value);
       if (depRes.status === 'fulfilled') setDeposits(depRes.value);
+      if (tourRes.status === 'fulfilled') setTournaments(Array.isArray(tourRes.value) ? tourRes.value : []);
       if (!activeConfigId) {
         setCurrentPlayer({});
         setAuctionPlayers([]);
@@ -98,6 +111,38 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
       setBusy(false);
     }
   }
+
+  async function findPeople() {
+    if (!refName.trim()) return;
+    try {
+      const found = await api.get<PortalRecord[]>(`/users/search?query=${encodeURIComponent(refName.trim())}`);
+      setPeople(Array.isArray(found) ? found : []);
+      setRefereeId('');
+      if (!Array.isArray(found) || found.length === 0) setNotice({ variant: 'error', text: 'Nobody in this community has that name.' });
+    } catch (err) {
+      setNotice({ variant: 'error', text: err instanceof Error ? err.message : 'Search failed' });
+    }
+  }
+
+  const tournament = tournaments.find((t) => String(t.id) === tournamentId);
+  const tournamentName = (id: unknown) => {
+    const found = tournaments.find((t) => t.id === id);
+    return found ? textOf(found, 'name', 'title') : 'Tournament';
+  };
+  const tournamentSelect = (
+    <select
+      aria-label="Tournament"
+      className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
+      value={tournamentId}
+      onChange={(e) => setTournamentId(e.target.value)}
+    >
+      <option value="">{tournaments.length === 0 ? 'No tournaments yet' : 'Choose a tournament'}</option>
+      {tournaments.map((t) => <option key={String(t.id)} value={String(t.id)}>{textOf(t, 'name', 'title')}</option>)}
+    </select>
+  );
+
+  const playerId = currentPlayer.playerId ?? currentPlayer.id;
+  const nextBid = Number(currentPlayer.nextBid ?? currentPlayer.basePrice ?? 0);
 
   return (
     <div className="space-y-6">
@@ -179,28 +224,38 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
+                    <select
+                      aria-label="Team"
+                      className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
+                      value={teamId}
+                      onChange={(e) => setTeamId(e.target.value)}
+                    >
+                      <option value="">Choose a team</option>
+                      {auctionTeams.map((team) => <option key={String(team.id)} value={String(team.id)}>{textOf(team, 'teamName', 'name')}</option>)}
+                    </select>
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={busy || !currentPlayer.id}
+                      disabled={busy || !playerId || !teamId || nextBid <= 0}
                       onClick={() =>
                         void runAction('Submitted next bid.', () =>
                           ext.submitAuctionBid({
                             configId: Number(configId),
-                            playerId: currentPlayer.id,
-                            amount: Number(currentPlayer.currentBid ?? 100) + 50,
+                            playerId,
+                            teamId: Number(teamId),
+                            bidAmount: nextBid,
                           }),
                         )
                       }
                     >
-                      Bid +50
+                      {nextBid > 0 ? `Bid ${nextBid}` : 'Bid'}
                     </Button>
                     <Button
                       size="sm"
-                      disabled={busy || !currentPlayer.id}
+                      disabled={busy || !playerId || !teamId}
                       onClick={() =>
                         void runAction('Player marked SOLD.', () =>
-                          ext.markAuctionPlayerSold({ configId: Number(configId), playerId: currentPlayer.id }),
+                          ext.markAuctionPlayerSold({ playerId, teamId: Number(teamId) }),
                         )
                       }
                     >
@@ -209,8 +264,8 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={busy || !currentPlayer.id}
-                      onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(currentPlayer.id)))}
+                      disabled={busy || !playerId}
+                      onClick={() => void runAction('Player passed.', () => ext.passAuctionPlayer(String(playerId)))}
                     >
                       Pass player
                     </Button>
@@ -295,14 +350,35 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
           <Card>
             <CardHeader><CardTitle>Match officials &amp; referees</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {tournamentSelect}
                 <Input placeholder="Referee name" value={refName} onChange={(e) => setRefName(e.target.value)} />
+                <Button size="sm" variant="outline" disabled={busy || !refName.trim()} onClick={() => void findPeople()}>Find</Button>
+                {people.length > 0 ? (
+                  <select
+                    aria-label="Referee"
+                    className="rounded-lg border border-[var(--border)] px-3 py-2 text-sm"
+                    value={refereeId}
+                    onChange={(e) => setRefereeId(e.target.value)}
+                  >
+                    <option value="">Choose a person</option>
+                    {people.map((p) => <option key={String(p.id)} value={String(p.id)}>{textOf(p, 'fullName', 'name')}</option>)}
+                  </select>
+                ) : null}
                 <Button
-                  disabled={busy || !refName.trim()}
+                  disabled={busy || !refereeId || !tournament}
                   onClick={() =>
                     void runAction('Referee added.', async () => {
-                      await ext.createReferee({ name: refName.trim(), sport: 'MULTI_SPORT' });
+                      await ext.createReferee({
+                        refereeId: Number(refereeId),
+                        eventId: Number(tournamentId),
+                        eventType: 'TOURNAMENT',
+                        sport: sportOf(tournament),
+                        notes: textOf(people.find((p) => String(p.id) === refereeId) ?? {}, 'fullName', 'name'),
+                      });
                       setRefName('');
+                      setPeople([]);
+                      setRefereeId('');
                     })
                   }
                 >
@@ -311,8 +387,8 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
               </div>
               {referees.map((r, idx) => (
                 <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
-                  <span className="font-medium">{textOf(r, 'name', 'fullName')}</span>
-                  <StatusPill tone="neutral">{textOf(r, 'sport', 'certification')}</StatusPill>
+                  <span className="font-medium">{textOf(r, 'notes')} · {tournamentName(r.eventId)}</span>
+                  <StatusPill tone="neutral">{r.confirmed ? 'Confirmed' : 'Waiting'}</StatusPill>
                 </div>
               ))}
             </CardContent>
@@ -321,13 +397,14 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
           <Card>
             <CardHeader><CardTitle>League sponsors</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {tournamentSelect}
                 <Input placeholder="Sponsor brand name" value={sponsorName} onChange={(e) => setSponsorName(e.target.value)} />
                 <Button
-                  disabled={busy || !sponsorName.trim()}
+                  disabled={busy || !sponsorName.trim() || !tournamentId}
                   onClick={() =>
                     void runAction('Sponsor registered.', async () => {
-                      await ext.createSponsor({ name: sponsorName.trim(), tier: 'GOLD' });
+                      await ext.createSponsor({ sponsorName: sponsorName.trim(), tournamentId: Number(tournamentId), tier: 'GOLD' });
                       setSponsorName('');
                     })
                   }
@@ -337,7 +414,7 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
               </div>
               {sponsors.map((sp, idx) => (
                 <div key={String(sp.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
-                  <span className="font-medium">{textOf(sp, 'name', 'brandName')}</span>
+                  <span className="font-medium">{textOf(sp, 'sponsorName', 'name')} · {tournamentName(sp.tournamentId)}</span>
                   <StatusPill tone="warning">{textOf(sp, 'tier')}</StatusPill>
                 </div>
               ))}
@@ -352,13 +429,14 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
             <CardHeader><CardTitle>Clubhouse merchandise</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
+                {tournamentSelect}
                 <Input placeholder="Merch item (e.g. Match Jersey)" value={merchName} onChange={(e) => setMerchName(e.target.value)} />
                 <Input className="sports-mono w-32" type="number" placeholder="Price INR" value={merchPrice} onChange={(e) => setMerchPrice(e.target.value)} />
                 <Button
-                  disabled={busy || !merchName.trim()}
+                  disabled={busy || !merchName.trim() || !tournamentId || !(Number(merchPrice) > 0)}
                   onClick={() =>
                     void runAction('Merch item listed.', async () => {
-                      await ext.createSportsMerchandise({ name: merchName.trim(), price: Number(merchPrice) || 499 });
+                      await ext.createSportsMerchandise({ itemName: merchName.trim(), tournamentId: Number(tournamentId), price: Number(merchPrice) });
                       setMerchName('');
                       setMerchPrice('');
                     })
@@ -369,7 +447,7 @@ export default function SportsOpsExtPage({ canManageAllSubscriptions = false }: 
               </div>
               {merchandise.map((m, idx) => (
                 <div key={String(m.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-2.5 text-sm">
-                  <span className="font-medium">{textOf(m, 'name', 'title')}</span>
+                  <span className="font-medium">{textOf(m, 'itemName', 'name')}</span>
                   <span className="sports-mono rounded-full bg-[#EAEDFF] px-2.5 py-0.5 text-xs font-semibold text-[#434655]">
                     INR {textOf(m, 'price')}
                   </span>
