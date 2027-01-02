@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createHealthIntelligenceApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createHealthIntelligenceApi, createNodApi, listPortalNodModules, NOD_PORTAL_PROFILES, resolveNodModuleContext, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { SharedPatientRecords } from '@manacommunityapp/types';
-import { AppShell, AuthPanel, Button, Card, CardContent, MyAccessView, PageHeader, PortalAnalyticsHubView, Spinner, UserProfileMenu, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
+import { AppShell, AuthPanel, Button, Card, CardContent, MyAccessView, NodModuleDrawerButton, PageHeader, PortalAnalyticsHubView, Spinner, UserProfileMenu, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
 import { api, onUnauthorized } from './lib/api';
 import { initialsOf, SportsIcon, StatusPill, type SportsIconName } from './components/SportsUi';
 import TournamentsPage from './TournamentsPage';
@@ -30,6 +30,9 @@ const auth = createAuthApi(api);
 const myAccess = createMyAccessApi(api);
 const analyticsApi = createAnalyticsHubApi(api);
 const hi = createHealthIntelligenceApi(api);
+const nodApi = createNodApi(api);
+const nodProfile = NOD_PORTAL_PROFILES[portalId];
+const nodModules = listPortalNodModules(portalId);
 const accessRule = getPortalAccessRule(portalId);
 
 const navGroups: readonly AppShellNavGroup[] = [
@@ -419,7 +422,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
                         <p className="mt-1 text-[var(--muted-foreground)]">Purpose: {sw.purpose}</p>
                         {sw.biomarkers.length > 0 ? (
                           <p className="sports-mono mt-1.5 font-medium text-[var(--foreground)]">
-                            {sw.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(' · ')}
+                            {sw.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(' Â· ')}
                           </p>
                         ) : null}
                       </div>
@@ -431,6 +434,17 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
           )}
         </Fragment>
       </AppShell>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext(portalId, pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalAccessProvider>
   );
 }
