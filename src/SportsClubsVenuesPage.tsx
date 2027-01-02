@@ -244,7 +244,7 @@ export default function SportsClubsVenuesPage({
                         size="sm"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => void runAction('Captaincy confirmed.', () => api.put(`/auction/teams/${String(team.id)}/confirm-captain`, {}))}
+                        onClick={() => void runAction('Captaincy confirmed.', () => api.put(`/auction/teams/${String(team.id)}/confirm-captain?confirm=true`, {}))}
                       >
                         Confirm
                       </Button>

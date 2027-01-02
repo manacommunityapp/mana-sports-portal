@@ -247,7 +247,31 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         }
       >
         <Fragment key={activeItemId}>
-          {analyticsRoute ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Sports & Academy Analytics" description="Tournaments, academy batches, attendance, and personal activity insights." /> : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage canManageAllSubscriptions={canManageAllSubscriptions} /> : fanPicksRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="fan-picks" /> : challengesRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="challenges" /> : rankingsRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="rankings" /> : feedRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="feed" /> : myTeamsRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="my-teams" /> : myAuctionsRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="my-auctions" /> : venuesRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="venues" /> : insuranceRoute ? <SportsInsurancePage /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : (
+          {analyticsRoute ? (
+            <PortalAnalyticsHubView
+              client={analyticsApi}
+              pathname={pathname}
+              onNavigate={(href) => setPathname(href)}
+              title="Sports & Academy Analytics"
+              description="Tournaments, academy batches, attendance, and personal activity insights."
+              filterModules={(list) => {
+                const preferred = list.filter((m) => ['sports', 'education', 'my-activity', 'my-work'].includes(m.key));
+                return preferred.length > 0 ? preferred : list;
+              }}
+              resolveLink={(link) => {
+                if (!link) return null;
+                const p = link.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+                if (p === '/sports' || p === '/sports-admin' || p === '/events') return '/tournaments';
+                if (p === '/sports-ops') return '/sports-ops';
+                if (p === '/academy' || p.startsWith('/academy/')) return '/academy';
+                if (p === '/attendance') return '/attendance';
+                if (p === '/bookings' || p === '/facilities') return '/venues';
+                if (p === '/insurance') return '/insurance';
+                if (p === '/workforce' || p.startsWith('/staff')) return '/workforce';
+                return null;
+              }}
+            />
+          ) : workforceRoute ? <WorkforcePage /> : sportsOpsRoute ? <SportsOpsExtPage canManageAllSubscriptions={canManageAllSubscriptions} /> : fanPicksRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="fan-picks" /> : challengesRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="challenges" /> : rankingsRoute ? <SportsCommunityHubPage communityId={user.communityId} initialTab="rankings" /> : feedRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="feed" /> : myTeamsRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="my-teams" /> : myAuctionsRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="my-auctions" /> : venuesRoute ? <SportsClubsVenuesPage canManageVenues={canReview} initialTab="venues" /> : insuranceRoute ? <SportsInsurancePage /> : tournaments ? <TournamentsPage /> : liveScoring ? <LiveScoringPage canScore={canReview} /> : live ? <LiveStreamsPage canManage={canReview && user.permissions?.includes('View Sports Main') === true} /> : sessions ? <SessionsPage /> : attendance ? canManageKarate ? <AttendancePage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : karateExams ? canManageKarate ? <KarateExamsPage /> : <PageHeader title="Access unavailable" description="Sports management permission and a community are required." /> : trainerReview ? canReview ? <TrainerReviewPage /> : <PageHeader title="Access unavailable" description="Sports management permission is required." /> : playerProfile ? <PlayerProfilePage /> : trainers ? <TrainersPage /> : coaching ? <CoachingPage view={coaching} /> : (
             <div className="space-y-6">
               <PageHeader
                 title={`${greetingForHour(new Date().getHours())}, ${firstName}`}
@@ -422,7 +446,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
                         <p className="mt-1 text-[var(--muted-foreground)]">Purpose: {sw.purpose}</p>
                         {sw.biomarkers.length > 0 ? (
                           <p className="sports-mono mt-1.5 font-medium text-[var(--foreground)]">
-                            {sw.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(' Â· ')}
+                            {sw.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(' · ')}
                           </p>
                         ) : null}
                       </div>
